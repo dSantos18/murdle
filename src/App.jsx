@@ -541,9 +541,21 @@ export default function App() {
 
       {/* Header */}
       <header style={{ background: COLORS.red, padding: "18px 0 14px", textAlign: "center", borderBottom: `4px solid ${COLORS.black}` }}>
-        <h1 style={{ fontFamily: "'Oswald', 'Impact', sans-serif", fontWeight: 700, fontSize: "2.2rem", color: COLORS.white, letterSpacing: "0.12em", textTransform: "uppercase", margin: 0 }}>
-          MURDLE
-        </h1>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12 }}>
+          <img
+            src="/murdle_icon.png"
+            alt="Murdle"
+            style={{
+              width: 54,
+              height: 54,
+              display: "block",
+              flexShrink: 0,
+            }}
+          />
+          <h1 style={{ fontFamily: "'Oswald', 'Impact', sans-serif", fontWeight: 700, fontSize: "2.2rem", color: COLORS.white, letterSpacing: "0.12em", textTransform: "uppercase", margin: 0 }}>
+            MURDLE
+          </h1>
+        </div>
         <p style={{ fontFamily: "'Special Elite', 'Courier New', monospace", color: COLORS.bg, fontSize: "0.8rem", margin: "4px 0 0", letterSpacing: "0.08em" }}>
           Quadro Lógico de Dedução
         </p>
