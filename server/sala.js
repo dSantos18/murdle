@@ -5,6 +5,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
  *   criar(pin, sala)            → true | false (já existe)
  *   obter(pin)                  → sala | null
  *   trocar(pin, versao, sala)   → "ok" | "conflito" | "ausente"
+ *   excluir(pin)                → remove a sala, se existir
  *
  * Fases: lobby → jogando → encerrada → revelada (sem volta).
  */
@@ -268,6 +269,13 @@ export function criarServicoSala(repo, { gerarPin = () => String(randomInt(1_000
         sala.gabarito = trio;
         sala.fase = "revelada";
       });
+    },
+
+    // Vale em qualquer fase. Os demais aparelhos recebem "sessao_invalida" na próxima consulta.
+    async excluir({ pin, token }) {
+      validarPin(pin);
+      exigirPapel(autenticar(await repo.obter(pin), token), "anfitriao");
+      await repo.excluir(pin);
     },
   };
 }

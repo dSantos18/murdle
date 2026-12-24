@@ -116,6 +116,10 @@ export function criarRepositorioNeon() {
       });
     },
 
+    excluir(pin) {
+      return executar("excluir", (db) => db`DELETE FROM murdle_salas WHERE pin = ${pin}`);
+    },
+
     // Contador por janela, usado no limite de tentativas; o prazo conta da primeira tentativa
     contar(chave, janelaSegundos) {
       return executar("contar", async (db) => {

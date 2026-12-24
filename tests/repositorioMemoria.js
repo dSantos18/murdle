@@ -22,6 +22,10 @@ export function criarRepositorioMemoria() {
       salas.set(pin, JSON.stringify(sala));
       return "ok";
     },
+    async excluir(pin) {
+      await pausa();
+      salas.delete(pin);
+    },
     async contar(chave) {
       contadores.set(chave, (contadores.get(chave) ?? 0) + 1);
       return contadores.get(chave);

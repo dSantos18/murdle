@@ -16,7 +16,7 @@ Quadro lógico para resolver puzzles do tipo **Murdle**, com 3 suspeitos, 3 arma
 3. Cada pessoa marca a própria grade, que fica só no aparelho dela, e entrega uma acusação definitiva.
 4. O anfitrião encerra, informa o gabarito e o resultado aparece para todos. Vence quem acerta os três itens.
 
-A sessão e a grade ficam no `localStorage`: recarregar a página volta para a sala. Há uma sessão por navegador. A sala expira 24 horas após a última alteração.
+A sessão e a grade ficam no `localStorage`: recarregar a página volta para a sala. Há uma sessão por navegador. A sala expira 24 horas após a última alteração. O anfitrião pode excluí-la antes, em qualquer fase, pelo botão "Excluir sala" na própria sala ou no menu; ela some para todos.
 
 ### Servidor
 

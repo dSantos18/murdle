@@ -158,6 +158,26 @@ test("concorrência: acusações diferentes do mesmo jogador, só uma vale", asy
   assert.deepEqual(r.map((x) => x.status).sort(), [200, 409, 409]);
 });
 
+test("exclusão: só o anfitrião exclui, em qualquer fase, e a sala some para todos", async () => {
+  for (const fase of ["lobby", "jogando", "encerrada", "revelada"]) {
+    const { host, jogadores: [bia], agir, post, ver, repo } = await comJogadores();
+    if (fase !== "lobby") await agir("iniciar", host.tokenAnfitriao);
+    if (fase === "encerrada" || fase === "revelada") await agir("encerrar", host.tokenAnfitriao);
+    if (fase === "revelada") await agir("revelar", host.tokenAnfitriao, { gabarito: CERTO });
+    assert.equal((await ver(host.pin, host.tokenJogador)).corpo.sala.fase, fase);
+
+    assert.equal((await agir("excluir", bia.tokenJogador)).status, 403);
+    assert.equal((await agir("excluir", "token-errado")).status, 401);
+    assert.equal(repo.salas.size, 1);
+
+    assert.deepEqual(await agir("excluir", host.tokenAnfitriao), { status: 200, corpo: { excluida: true } });
+    assert.equal(repo.salas.size, 0);
+    assert.equal((await ver(host.pin, bia.tokenJogador)).corpo.erro, "sessao_invalida");
+    assert.equal((await post({ acao: "entrar", pin: host.pin, apelido: "Zoe", chave: chave(9) })).status, 404);
+    assert.equal((await agir("excluir", host.tokenAnfitriao)).status, 401);
+  }
+});
+
 test("PIN repetido não sobrescreve a sala existente", async () => {
   const pins = ["012345", "012345", "678901"];
   const { post } = ambiente({ gerarPin: () => pins.shift() });

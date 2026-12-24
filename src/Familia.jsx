@@ -464,7 +464,43 @@ function Resultado({ sala, aoSair }) {
   );
 }
 
-function Sala({ sessao, aoExpirar, aoSair }) {
+function ExcluirSala({ sessao, aoExcluir }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const { enviando, erro, enviar } = useEnvio();
+  const { pin, tokenAnfitriao } = sessao;
+  const excluir = async () => {
+    try {
+      await chamarApi({ token: tokenAnfitriao, corpo: { acao: "excluir", pin } });
+    } catch (e) {
+      if (e.codigo !== "sessao_invalida") throw e; // a sala já não existe: basta esquecê-la aqui
+    }
+    aoExcluir();
+  };
+  if (!confirmando) {
+    return (
+      <button type="button" className="botao botao-limpar excluir-sala" onClick={() => setConfirmando(true)}>
+        Excluir sala {pin}
+      </button>
+    );
+  }
+  return (
+    <section className="folha excluir-sala">
+      <h2>Excluir a sala {pin}?</h2>
+      <p>Ela será apagada para todos os jogadores, com as acusações e o resultado. Não dá para desfazer.</p>
+      <Erro>{erro}</Erro>
+      <div className="acoes">
+        <button type="button" className="botao botao-limpar" disabled={enviando} onClick={() => enviar(excluir)}>
+          {enviando ? "Excluindo…" : "Confirmar exclusão"}
+        </button>
+        <button type="button" className="botao botao-discreto" disabled={enviando} onClick={() => setConfirmando(false)}>
+          Cancelar
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Sala({ sessao, aoExpirar, aoSair, aoExcluir }) {
   const { sala, semConexao, agir } = useSala(sessao, aoExpirar);
   return (
     <>
@@ -473,6 +509,7 @@ function Sala({ sessao, aoExpirar, aoSair }) {
       {sala?.fase === "lobby" && <Lobby sala={sala} agir={agir} />}
       {(sala?.fase === "jogando" || sala?.fase === "encerrada") && <Partida sala={sala} agir={agir} />}
       {sala?.fase === "revelada" && <Resultado sala={sala} aoSair={aoSair} />}
+      {sala && sessao.tokenAnfitriao && <ExcluirSala sessao={sessao} aoExcluir={aoExcluir} />}
     </>
   );
 }
@@ -511,6 +548,13 @@ export default function Familia() {
     setTela(pinLink ? "entrar" : "menu");
   };
 
+  const excluida = () => {
+    gravarSessao(null);
+    setSessao(null);
+    voltar();
+    setAviso("Sala excluída.");
+  };
+
   return (
     <main className="familia">
       {aviso && <p className="aviso" role="status">{aviso}</p>}
@@ -532,10 +576,11 @@ export default function Familia() {
           {sessao && <p className="dica">Criar ou entrar em outra sala substitui a sala {sessao.pin} neste aparelho.</p>}
         </section>
       )}
+      {tela === "menu" && sessao?.tokenAnfitriao && <ExcluirSala sessao={sessao} aoExcluir={excluida} />}
       {tela === "criar" && <CriarSala aoEntrar={abrir} aoVoltar={voltar} />}
       {tela === "entrar" && <EntrarSala pinInicial={pinLink} aoEntrar={abrir} aoVoltar={voltar} />}
       {tela === "sala" && sessao && (
-        <Sala key={sessao.tokenJogador} sessao={sessao} aoExpirar={expirar} aoSair={voltar} />
+        <Sala key={sessao.tokenJogador} sessao={sessao} aoExpirar={expirar} aoSair={voltar} aoExcluir={excluida} />
       )}
     </main>
   );
