@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { MurdleGrid, Marca } from "./Quadro.jsx";
-import { AcoesGrade, Deducoes, Progresso } from "./PainelGrade.jsx";
+import { AcoesGrade, Progresso } from "./PainelGrade.jsx";
 import { useGrade } from "./useGrade.js";
 import { chamarApi, useSala } from "./useSala.js";
 import {
@@ -400,7 +400,6 @@ function Partida({ sala, agir }) {
         )}
         <ListaJogadores sala={sala} comEntrega />
         {fase === "jogando" && eu.anfitriao && <EncerrarPartida sala={sala} agir={agir} />}
-        <Deducoes suspects={config.suspeitos} weapons={config.armas} places={config.locais} grade={grade} />
       </div>
     </div>
   );
