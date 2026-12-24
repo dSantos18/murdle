@@ -396,6 +396,7 @@ button {
 .culpado h3 { font-size: 0.9rem; }
 .culpado h2:focus { outline: none; }
 .folha > p, .culpado > p { margin-top: 8px; line-height: 1.45; overflow-wrap: anywhere; }
+.pendencias { list-style: none; margin-top: 8px; line-height: 1.6; }
 .menu { display: grid; gap: 10px; margin-top: 16px; }
 .familia > .excluir-sala { display: block; width: calc(100% - 2 * var(--margem)); max-width: 560px; margin: 20px auto 32px; }
 

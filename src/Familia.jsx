@@ -272,7 +272,8 @@ function EscolherTrio({ titulo, descricao, alerta, rotuloEnviar = "Revisar", rot
   const [revisando, setRevisando] = useState(false);
   const { enviando, erro, enviar } = useEnvio();
   const tituloRef = useRef(null);
-  const completo = CATEGORIAS.every(({ item }) => trio[item] !== undefined);
+  const faltam = CATEGORIAS.filter(({ item }) => trio[item] === undefined).map(({ singular }) => singular.toLowerCase());
+  const completo = faltam.length === 0;
   const irPara = (revisao) => {
     setRevisando(revisao);
     tituloRef.current?.focus(); // o botão acionado some da tela
@@ -308,6 +309,7 @@ function EscolherTrio({ titulo, descricao, alerta, rotuloEnviar = "Revisar", rot
               ))}
             </div>
           ))}
+          <p role="status">{completo ? "" : `Falta escolher: ${faltam.join(", ")}.`}</p>
           <div className="acoes">
             <button type="button" className="botao botao-principal" disabled={!completo} onClick={() => irPara(true)}>
               {rotuloEnviar}
@@ -388,7 +390,14 @@ function Partida({ sala, agir }) {
         ) : fase === "jogando" && !grade.solved ? (
           <section className="folha">
             <h2>Sua dedução</h2>
-            <p>Complete a grade para liberar o envio.</p>
+            <p>Para liberar o envio, cada bloco da grade precisa de 3 ✓:</p>
+            <ul className="pendencias" role="status">
+              {grade.pendencias.map(({ bloco, falta }) => (
+                <li key={bloco}>
+                  <strong>{bloco}:</strong> {falta > 0 ? `${falta === 1 ? "falta" : "faltam"} ${falta} ✓` : `${-falta} ✓ a mais`}
+                </li>
+              ))}
+            </ul>
             <div className="acoes">
               <button type="button" className="botao botao-principal" disabled>Enviar dedução</button>
             </div>

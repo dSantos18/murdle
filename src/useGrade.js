@@ -30,12 +30,17 @@ export function useGrade(chave) {
   const { sw, sp, wp, historico } = estado;
   const confirmados = [sw, sp, wp].map((g) => g.flat().filter((v) => v === 1).length);
 
+  // Blocos que impedem a grade de ficar completa; `falta` negativo indica ✓ a mais
+  const pendencias = ["Suspeitos × Armas", "Suspeitos × Locais", "Armas × Locais"]
+    .map((bloco, i) => ({ bloco, falta: TAMANHO - confirmados[i] }))
+    .filter(({ falta }) => falta !== 0);
+
   return {
-    sw, sp, wp,
+    sw, sp, wp, pendencias,
     podeDesfazer: historico.length > 0,
     totalConfirms: confirmados.reduce((a, b) => a + b, 0),
     totalNeeded: TAMANHO * 3, // TAMANHO confirmações em cada uma das 3 grades
-    solved: confirmados.every((c) => c === TAMANHO),
+    solved: pendencias.length === 0,
 
     marcar: (nome, r, c) => setEstado((g) => {
       const anterior = { sw: g.sw, sp: g.sp, wp: g.wp };
