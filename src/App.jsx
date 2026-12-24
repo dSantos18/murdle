@@ -1,22 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
 
-const COLORS = {
-  bg: "#F2E2C4",
-  red: "#C41E24",
-  black: "#1A1A1A",
-  teal: "#6CBFC0",
-  white: "#FAFAF5",
-  cellHover: "rgba(108,191,192,0.15)",
-  headerBg: "#1A1A1A",
-  headerText: "#F2E2C4",
-  sectionBg: "#2e2e2e",
-  divider: "#555",
-};
-
-const CELL_W = 52;
-const CELL_H = 40;
-const LABEL_W = 110;
-
 const DEFAULT_SUSPECTS = ["SUSPEITO A", "SUSPEITO B", "SUSPEITO C"];
 const DEFAULT_WEAPONS = ["ARMA 1", "ARMA 2", "ARMA 3"];
 const DEFAULT_PLACES = ["LOCAL X", "LOCAL Y", "LOCAL Z"];
@@ -119,45 +102,39 @@ function propagate(sw, sp, wp, n) {
   }
 }
 
-// Célula clicável
-function Cell({ value, onClick }) {
-  const [hov, setHov] = useState(false);
+const ESTADOS = {
+  "0": { classe: "", nome: "vazio" },
+  "-1": { classe: "descartado", nome: "descartado" },
+  "1": { classe: "confirmado", nome: "confirmado" },
+};
+
+function Marca({ value }) {
+  if (value === 0) return null;
   return (
-    <td
-      onClick={onClick}
-      onMouseEnter={() => setHov(true)}
-      onMouseLeave={() => setHov(false)}
-      style={{
-        width: CELL_W,
-        minWidth: CELL_W,
-        height: CELL_H,
-        textAlign: "center",
-        verticalAlign: "middle",
-        border: `1px solid ${COLORS.black}`,
-        background: hov ? COLORS.cellHover : COLORS.white,
-        cursor: "pointer",
-        userSelect: "none",
-        touchAction: "manipulation",
-      }}
-    >
-      {value === -1 && (
-        <span style={{ color: COLORS.red, fontWeight: 800, fontSize: "1.1em" }}>✕</span>
-      )}
-      {value === 1 && (
-        <span style={{ color: COLORS.teal, fontWeight: 800, fontSize: "1.2em" }}>✓</span>
-      )}
-    </td>
+    <svg className="marca" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={value === 1 ? "M4 13l5 5L20 6" : "M5 5l14 14M19 5L5 19"} />
+    </svg>
   );
 }
 
-// Célula de header editável inline
-function EditableHeader({ value, onChange, vertical = false }) {
+// Rótulo editável: botão que abre um campo de texto sobre o quadro
+function EditableHeader({ value, onChange, vertical = false, ativo = false, divisa = false }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const inputRef = useRef(null);
+  const botaoRef = useRef(null);
+  const devolverFoco = useRef(false);
 
   useEffect(() => { setDraft(value); }, [value]);
-  useEffect(() => { if (editing) inputRef.current?.focus(); }, [editing]);
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    } else if (devolverFoco.current) {
+      devolverFoco.current = false;
+      botaoRef.current?.focus();
+    }
+  }, [editing]);
 
   const commit = () => {
     const trimmed = draft.trim();
@@ -166,179 +143,72 @@ function EditableHeader({ value, onChange, vertical = false }) {
     setEditing(false);
   };
 
-  const baseStyle = {
-    background: COLORS.headerBg,
-    color: COLORS.headerText,
-    fontFamily: "'Oswald', 'Impact', sans-serif",
-    fontSize: "0.68rem",
-    fontWeight: 600,
-    letterSpacing: "0.04em",
-    textTransform: "uppercase",
-    border: `1px solid ${COLORS.black}`,
-    padding: "4px 6px",
-    textAlign: "center",
-    lineHeight: 1.2,
-    cursor: "pointer",
-    userSelect: "none",
+  const onKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault(); // sem isso, a mesma tecla reabre o editor ao devolver o foco
+      devolverFoco.current = true;
+      commit();
+    }
+    if (e.key === "Escape") {
+      devolverFoco.current = true;
+      setDraft(value);
+      setEditing(false);
+    }
   };
 
-  if (vertical) {
-    // cabeçalho de coluna: texto na vertical
-    return (
-      <th
-        style={{
-          ...baseStyle,
-          width: CELL_W,
-          minWidth: CELL_W,
-          height: 80,
-          verticalAlign: "bottom",
-          position: "relative",
-        }}
-        title="Clique para editar"
-      >
-        {editing ? (
-          <input
-            ref={inputRef}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setDraft(value); setEditing(false); } }}
-            style={{
-              width: "90%",
-              fontSize: "0.65rem",
-              fontFamily: "'Oswald', sans-serif",
-              background: "#333",
-              color: COLORS.headerText,
-              border: "1px solid " + COLORS.teal,
-              padding: "2px 4px",
-              outline: "none",
-            }}
-          />
-        ) : (
-          <div
-            onClick={() => setEditing(true)}
-            style={{
-              writingMode: "vertical-rl",
-              transform: "rotate(180deg)",
-              whiteSpace: "nowrap",
-              padding: "4px 0",
-              maxHeight: 72,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {value}
-          </div>
-        )}
-      </th>
-    );
-  }
+  const classes = ["rotulo", vertical ? "rotulo-coluna" : "rotulo-linha"];
+  if (ativo) classes.push("na-mira");
+  if (divisa) classes.push("divisa");
 
-  // cabeçalho de linha (lateral)
   return (
-    <td
-      style={{
-        ...baseStyle,
-        width: LABEL_W,
-        minWidth: LABEL_W,
-        textAlign: "right",
-        padding: "4px 10px",
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-      }}
-      title="Clique para editar"
-    >
+    <th scope={vertical ? "col" : "row"} className={classes.join(" ")}>
       {editing ? (
         <input
           ref={inputRef}
+          className="rotulo-editor"
+          aria-label={`Novo nome para ${value}`}
           value={draft}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          enterKeyHint="done"
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
-          onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setDraft(value); setEditing(false); } }}
-          style={{
-            width: "100%",
-            fontSize: "0.65rem",
-            fontFamily: "'Oswald', sans-serif",
-            background: "#333",
-            color: COLORS.headerText,
-            border: "1px solid " + COLORS.teal,
-            padding: "2px 4px",
-            outline: "none",
-            textAlign: "right",
-          }}
+          onKeyDown={onKeyDown}
         />
       ) : (
-        <span onClick={() => setEditing(true)}>{value}</span>
+        <button
+          ref={botaoRef}
+          type="button"
+          className="rotulo-botao"
+          title={`${value} (editar)`}
+          aria-label={`${value}, editar nome`}
+          onClick={() => setEditing(true)}
+        >
+          <span>{value}</span>
+        </button>
       )}
-    </td>
-  );
-}
-
-// Célula cinza (interseção bloqueada — locais × locais diagonal)
-function BlockedCell() {
-  return (
-    <td
-      style={{
-        width: CELL_W,
-        minWidth: CELL_W,
-        height: CELL_H,
-        background: COLORS.sectionBg,
-        border: `1px solid ${COLORS.black}`,
-      }}
-    />
-  );
-}
-
-// Separador de seção (linha vermelha com label)
-function SectionRow({ label, colSpan }) {
-  return (
-    <tr>
-      <td
-        colSpan={colSpan}
-        style={{
-          background: COLORS.red,
-          color: COLORS.white,
-          fontFamily: "'Oswald', 'Impact', sans-serif",
-          fontSize: "0.6rem",
-          fontWeight: 700,
-          letterSpacing: "0.18em",
-          textTransform: "uppercase",
-          padding: "2px 10px",
-          border: `1px solid ${COLORS.black}`,
-        }}
-      >
-        {label}
-      </td>
-    </tr>
+    </th>
   );
 }
 
 /*
- * Layout da tabela única (estilo Murdle clássico):
+ * Layout da tabela única:
  *
- *              [vazio]  | Sus.A | Sus.B | Sus.C | Loc.X | Loc.Y | Loc.Z |
- * ─────────────────────────────────────────────────────────────────────────
- * [LOCAIS]     (span total)
- *   Local X    |        | SP0,0 | SP0,1 | SP0,2 | ░░░░░ | ░░░░░ | ░░░░░ |
- *   Local Y    |        | SP1,0 | SP1,1 | SP1,2 | ░░░░░ | ░░░░░ | ░░░░░ |
- *   Local Z    |        | SP2,0 | SP2,1 | SP2,2 | ░░░░░ | ░░░░░ | ░░░░░ |
- * ─────────────────────────────────────────────────────────────────────────
- * [ARMAS]      (span total)
- *   Arma 1     |        | SW0,0 | SW0,1 | SW0,2 | WP0,0 | WP0,1 | WP0,2 |
- *   Arma 2     |        | SW1,0 | SW1,1 | SW1,2 | WP1,0 | WP1,1 | WP1,2 |
- *   Arma 3     |        | SW2,0 | SW2,1 | SW2,2 | WP2,0 | WP2,1 | WP2,2 |
+ *            |      SUSPEITOS        |        LOCAIS         |
+ *            | Sus.A | Sus.B | Sus.C | Loc.X | Loc.Y | Loc.Z |
+ * [LOCAIS]
+ *   Local X  | SP0,0 | SP1,0 | SP2,0 |                       |
+ *   Local Y  | SP0,1 | SP1,1 | SP2,1 |        legenda        |
+ *   Local Z  | SP0,2 | SP1,2 | SP2,2 |                       |
+ * [ARMAS]
+ *   Arma 1   | SW0,0 | SW1,0 | SW2,0 | WP0,0 | WP0,1 | WP0,2 |
+ *   Arma 2   | SW0,1 | SW1,1 | SW2,1 | WP1,0 | WP1,1 | WP1,2 |
+ *   Arma 3   | SW0,2 | SW1,2 | SW2,2 | WP2,0 | WP2,1 | WP2,2 |
  *
- * Índices:
- *   SP[s][p] = suspeito s × local p
- *   SW[w][s] = arma w × suspeito s   (nota: aqui w é linha, s é coluna)
- *   WP[w][p] = arma w × local p
- *
- * ATENÇÃO: no estado do App, gridSW[s][w] = suspeito s × arma w.
- * Na tabela, as armas são LINHAS, então ao renderizar usamos gridSW[w][s].
- * A lógica de applyConfirm/propagate usa (s,w) como (linha,col) → manter consistência:
- * usamos gridSW com rows=suspects, cols=weapons.
- * Na seção ARMAS da tabela, linha=arma w, col=suspeito s → valor = gridSW[s][w]
+ * Índices do estado: gridSP[s][p], gridSW[s][w], gridWP[w][p].
+ * Posição visual (lin, col): lin 0..n-1 = locais, n..2n-1 = armas;
+ * col 0..n-1 = suspeitos, n..2n-1 = locais.
  */
 function MurdleGrid({
   suspects, weapons, places,
@@ -347,77 +217,142 @@ function MurdleGrid({
   onRenameSuspect, onRenameWeapon, onRenamePlace,
 }) {
   const n = suspects.length;
-  // total colunas: 1 (label) + n (suspeitos) + n (locais)
   const totalCols = 1 + n + n;
+  const tabelaRef = useRef(null);
+  const [parada, setParada] = useState({ lin: 0, col: 0 }); // única célula na ordem do Tab
+  const [mira, setMira] = useState(null); // célula cujos rótulos ficam destacados
+
+  // Setas percorrem as células; Enter e Espaço marcam (comportamento nativo do botão)
+  const onKeyDown = (e) => {
+    const passo = {
+      ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
+    }[e.key];
+    const pos = e.target.dataset?.pos;
+    if (!passo || !pos) return;
+    e.preventDefault();
+    const [lin, col] = pos.split("-").map(Number);
+    tabelaRef.current
+      .querySelector(`[data-pos="${lin + passo[0]}-${col + passo[1]}"]`)
+      ?.focus();
+  };
+
+  const celula = (lin, col, value, nomes, onClick) => {
+    const estado = ESTADOS[value];
+    const apontar = () => setMira({ lin, col });
+    return (
+      <td key={`c${col}`} className={col === n ? "celula divisa" : "celula"}>
+        <button
+          type="button"
+          className={`celula-botao ${estado.classe}`}
+          data-pos={`${lin}-${col}`}
+          tabIndex={parada.lin === lin && parada.col === col ? 0 : -1}
+          aria-label={`${nomes}: ${estado.nome}`}
+          onClick={() => { apontar(); onClick(); }}
+          onFocus={() => { apontar(); setParada({ lin, col }); }}
+          onMouseEnter={apontar}
+        >
+          <Marca value={value} />
+        </button>
+      </td>
+    );
+  };
 
   return (
-    <div style={{ overflowX: "auto", padding: "0 8px" }}>
-      <table style={{ borderCollapse: "collapse", border: `2px solid ${COLORS.black}`, margin: "0 auto" }}>
+    <div className="moldura">
+      <table
+        ref={tabelaRef}
+        className="quadro"
+        aria-label="Quadro lógico"
+        onKeyDown={onKeyDown}
+        onMouseLeave={() => setMira(null)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMira(null); }}
+      >
+        <colgroup>
+          <col className="col-rotulo" />
+          <col span={n + n} />
+        </colgroup>
         <thead>
           <tr>
-            {/* canto superior esquerdo */}
-            <th style={{ background: COLORS.black, border: `1px solid ${COLORS.black}`, width: LABEL_W, minWidth: LABEL_W }} />
-
-            {/* cabeçalhos de suspeitos */}
+            <td className="canto" rowSpan={2} />
+            <th className="faixa" scope="colgroup" colSpan={n}>Suspeitos</th>
+            <th className="faixa divisa" scope="colgroup" colSpan={n}>Locais</th>
+          </tr>
+          <tr>
             {suspects.map((s, i) => (
-              <EditableHeader key={"s" + i} value={s} onChange={(v) => onRenameSuspect(i, v)} vertical />
+              <EditableHeader
+                key={"s" + i}
+                value={s}
+                onChange={(v) => onRenameSuspect(i, v)}
+                vertical
+                ativo={mira?.col === i}
+              />
             ))}
-
-            {/* cabeçalhos de locais */}
             {places.map((p, i) => (
-              <EditableHeader key={"p" + i} value={p} onChange={(v) => onRenamePlace(i, v)} vertical />
+              <EditableHeader
+                key={"p" + i}
+                value={p}
+                onChange={(v) => onRenamePlace(i, v)}
+                vertical
+                ativo={mira?.col === n + i}
+                divisa={i === 0}
+              />
             ))}
           </tr>
         </thead>
 
+        {/* ── Seção LOCAIS ── */}
         <tbody>
-          {/* ── Seção LOCAIS ── */}
-          <SectionRow label="Locais" colSpan={totalCols} />
-
+          <tr>
+            <th className="faixa faixa-linha" scope="rowgroup" colSpan={totalCols}>Locais</th>
+          </tr>
           {places.map((p, placeIdx) => (
             <tr key={"place" + placeIdx}>
-              <EditableHeader value={p} onChange={(v) => onRenamePlace(placeIdx, v)} />
-
-              {/* suspeitos × local (SP) — SP[s][p] */}
-              {suspects.map((_, suspIdx) => (
-                <Cell
-                  key={"sp" + suspIdx}
-                  value={gridSP[suspIdx][placeIdx]}
-                  onClick={() => onCell("sp", suspIdx, placeIdx)}
-                />
-              ))}
-
-              {/* locais × locais: bloqueado (não faz sentido) */}
-              {places.map((_, pi) => (
-                <BlockedCell key={"blk" + pi} />
-              ))}
+              <EditableHeader
+                value={p}
+                onChange={(v) => onRenamePlace(placeIdx, v)}
+                ativo={mira?.lin === placeIdx}
+              />
+              {suspects.map((s, suspIdx) =>
+                celula(placeIdx, suspIdx, gridSP[suspIdx][placeIdx], `${s} × ${p}`,
+                  () => onCell("sp", suspIdx, placeIdx))
+              )}
+              {/* locais × locais não recebe marcação: a área abriga a legenda */}
+              {placeIdx === 0 && (
+                <td className="legenda divisa" rowSpan={n} colSpan={n}>
+                  <ul aria-label="Legenda">
+                    {[0, -1, 1].map((v) => (
+                      <li key={v}>
+                        <span className={`legenda-amostra ${ESTADOS[v].classe}`}><Marca value={v} /></span>
+                        {ESTADOS[v].nome}
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+              )}
             </tr>
           ))}
+        </tbody>
 
-          {/* ── Seção ARMAS ── */}
-          <SectionRow label="Armas" colSpan={totalCols} />
-
+        {/* ── Seção ARMAS ── */}
+        <tbody>
+          <tr>
+            <th className="faixa faixa-linha" scope="rowgroup" colSpan={totalCols}>Armas</th>
+          </tr>
           {weapons.map((w, weapIdx) => (
             <tr key={"weap" + weapIdx}>
-              <EditableHeader value={w} onChange={(v) => onRenameWeapon(weapIdx, v)} />
-
-              {/* suspeitos × arma (SW) — gridSW[s][w] */}
-              {suspects.map((_, suspIdx) => (
-                <Cell
-                  key={"sw" + suspIdx}
-                  value={gridSW[suspIdx][weapIdx]}
-                  onClick={() => onCell("sw", suspIdx, weapIdx)}
-                />
-              ))}
-
-              {/* arma × locais (WP) — gridWP[w][p] */}
-              {places.map((_, placeIdx) => (
-                <Cell
-                  key={"wp" + placeIdx}
-                  value={gridWP[weapIdx][placeIdx]}
-                  onClick={() => onCell("wp", weapIdx, placeIdx)}
-                />
-              ))}
+              <EditableHeader
+                value={w}
+                onChange={(v) => onRenameWeapon(weapIdx, v)}
+                ativo={mira?.lin === n + weapIdx}
+              />
+              {suspects.map((s, suspIdx) =>
+                celula(n + weapIdx, suspIdx, gridSW[suspIdx][weapIdx], `${s} × ${w}`,
+                  () => onCell("sw", suspIdx, weapIdx))
+              )}
+              {places.map((p, placeIdx) =>
+                celula(n + weapIdx, n + placeIdx, gridWP[weapIdx][placeIdx], `${w} × ${p}`,
+                  () => onCell("wp", weapIdx, placeIdx))
+              )}
             </tr>
           ))}
         </tbody>
@@ -508,20 +443,18 @@ export default function App() {
   const totalNeeded = n * 3; // n confirmações em cada uma das 3 grids
   const solved = swConfirms === n && spConfirms === n && wpConfirms === n;
 
-  // Deduções parciais: lista os trios já confirmados (mesmo que incompletos)
+  // Deduções: um trio por suspeito, com lacunas até haver confirmação
   const deductions = (() => {
     const list = [];
     for (let s = 0; s < n; s++) {
       const w = gridSW[s].indexOf(1);
       const p = gridSP[s].indexOf(1);
-      if (w !== -1 || p !== -1) {
-        list.push({
-          suspect: suspects[s],
-          weapon: w !== -1 ? weapons[w] : "?",
-          place: p !== -1 ? places[p] : "?",
-          complete: w !== -1 && p !== -1,
-        });
-      }
+      list.push({
+        suspect: suspects[s],
+        weapon: w !== -1 ? weapons[w] : null,
+        place: p !== -1 ? places[p] : null,
+        complete: w !== -1 && p !== -1,
+      });
     }
     return list;
   })();
@@ -536,194 +469,112 @@ export default function App() {
   })();
 
   return (
-    <div style={{ minHeight: "100vh", background: COLORS.bg, fontFamily: "'Georgia', serif", color: COLORS.black }}>
-      <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet" />
-
-      {/* Header */}
-      <header style={{ background: COLORS.red, padding: "18px 0 14px", textAlign: "center", borderBottom: `4px solid ${COLORS.black}` }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12 }}>
-          <img
-            src="/murdle_icon.png"
-            alt="Murdle"
-            style={{
-              width: 54,
-              height: 54,
-              display: "block",
-              flexShrink: 0,
-            }}
-          />
-          <h1 style={{ fontFamily: "'Oswald', 'Impact', sans-serif", fontWeight: 700, fontSize: "2.2rem", color: COLORS.white, letterSpacing: "0.12em", textTransform: "uppercase", margin: 0 }}>
-            MURDLE
-          </h1>
+    <>
+      <header className="topo">
+        <div className="topo-conteudo">
+          <img src="/murdle_icon.webp" alt="" width="60" height="60" />
+          <div>
+            <h1>Murdle</h1>
+            <p>Quadro Lógico de Dedução</p>
+          </div>
         </div>
-        <p style={{ fontFamily: "'Special Elite', 'Courier New', monospace", color: COLORS.bg, fontSize: "0.8rem", margin: "4px 0 0", letterSpacing: "0.08em" }}>
-          Quadro Lógico de Dedução
-        </p>
       </header>
 
-      {/* Toolbar */}
-      <div style={{ display: "flex", justifyContent: "center", gap: 10, padding: "14px 16px", flexWrap: "wrap" }}>
-        <button onClick={undo} disabled={history.length === 0} style={{ ...btnStyle, opacity: history.length === 0 ? 0.4 : 1 }}>
-          ↩ Desfazer
-        </button>
-        <button onClick={resetGrids} style={{ ...btnStyle, background: COLORS.red, color: COLORS.white }}>
-          ✕ Limpar Grid
-        </button>
-        <button onClick={resetNames} style={btnStyle}>
-          ✕ Limpar Nomes
-        </button>
-      </div>
-
-      {/* Hint edição */}
-      <p style={{ textAlign: "center", fontSize: "0.72rem", color: "#888", fontFamily: "'Special Elite', monospace", marginBottom: 8 }}>
-        Toque no nome de qualquer suspeito, arma ou local para editar
-      </p>
-
-      {/* Progresso + Deduções parciais */}
-      {totalConfirms > 0 && !solved && (
-        <div style={{ maxWidth: 500, margin: "0 auto 12px", padding: "0 16px" }}>
-          {/* Barra de progresso */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <div style={{
-              flex: 1, height: 6, background: "#ddd", borderRadius: 3, overflow: "hidden",
-              border: `1px solid ${COLORS.black}`,
-            }}>
-              <div style={{
-                width: `${(totalConfirms / totalNeeded) * 100}%`,
-                height: "100%",
-                background: COLORS.teal,
-                transition: "width 0.3s",
-              }} />
+      <main className="mesa">
+        <div className="principal">
+          <div className="progresso">
+            <span role="status">{solved ? "Puzzle resolvido!" : "Confirmações"}</span>
+            <div
+              className="progresso-trilho"
+              role="progressbar"
+              aria-label="Confirmações"
+              aria-valuemin={0}
+              aria-valuemax={totalNeeded}
+              aria-valuenow={Math.min(totalConfirms, totalNeeded)}
+            >
+              <div
+                className="progresso-valor"
+                style={{ width: `${Math.min(totalConfirms / totalNeeded, 1) * 100}%` }}
+              />
             </div>
-            <span style={{ fontFamily: "'Oswald', sans-serif", fontSize: "0.7rem", color: "#666", whiteSpace: "nowrap" }}>
-              {totalConfirms}/{totalNeeded}
-            </span>
+            <span className="progresso-numero">{totalConfirms}/{totalNeeded}</span>
           </div>
 
-          {/* Deduções parciais */}
-          {deductions.length > 0 && (
-            <div style={{ fontFamily: "'Special Elite', monospace", fontSize: "0.78rem", color: "#555" }}>
+          <MurdleGrid
+            suspects={suspects}
+            weapons={weapons}
+            places={places}
+            gridSW={gridSW}
+            gridSP={gridSP}
+            gridWP={gridWP}
+            onCell={handleCell}
+            onRenameSuspect={renameSuspect}
+            onRenameWeapon={renameWeapon}
+            onRenamePlace={renamePlace}
+          />
+
+          <p className="dica">
+            Cada toque na célula: vazio → ✕ → ✓ → vazio.
+            <br />
+            Toque no nome de qualquer suspeito, arma ou local para editar.
+          </p>
+
+          <div className="acoes">
+            <button type="button" className="botao botao-principal" onClick={undo} disabled={history.length === 0}>
+              Desfazer
+            </button>
+            <button type="button" className="botao botao-limpar" onClick={resetGrids}>
+              Limpar grid
+            </button>
+            <button type="button" className="botao botao-discreto" onClick={resetNames}>
+              Limpar nomes
+            </button>
+          </div>
+        </div>
+
+        <div className="notas">
+          {solved && (
+            <section className="culpado" aria-labelledby="titulo-culpado">
+              <h2 id="titulo-culpado">Quem é o culpado?</h2>
+              <div className="culpado-opcoes">
+                {suspects.map((s, i) => (
+                  <button key={i} type="button" aria-pressed={culprit === i} onClick={() => setCulprit(i)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <div aria-live="polite">
+                {solution && (
+                  <p className="culpado-resultado">
+                    Foi <strong>{solution.suspect}</strong> com <strong>{solution.weapon}</strong> no{" "}
+                    <strong>{solution.place}</strong>
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
+          <section className="deducoes" aria-labelledby="titulo-deducoes">
+            <h2 id="titulo-deducoes">Deduções</h2>
+            <ul>
               {deductions.map((d, i) => (
-                <div key={i} style={{ marginBottom: 2 }}>
-                  <span style={{ color: d.complete ? COLORS.teal : "#999" }}>
-                    {d.complete ? "✓" : "…"}
-                  </span>{" "}
-                  <strong>{d.suspect}</strong>
-                  {" → "}
-                  {d.weapon !== "?" ? d.weapon : <em style={{ color: "#aaa" }}>arma?</em>}
-                  {" no "}
-                  {d.place !== "?" ? d.place : <em style={{ color: "#aaa" }}>local?</em>}
-                </div>
+                <li key={i}>
+                  <span className={`deducoes-sinal ${d.complete ? "completo" : ""}`}>
+                    <Marca value={d.complete ? 1 : 0} />
+                  </span>
+                  <div>
+                    <strong>{d.suspect}</strong>
+                    {" → "}
+                    {d.weapon ?? <em>arma?</em>}
+                    {" no "}
+                    {d.place ?? <em>local?</em>}
+                  </div>
+                </li>
               ))}
-            </div>
-          )}
+            </ul>
+          </section>
         </div>
-      )}
-
-      {/* Solved banner */}
-      {solved && (
-        <div
-          style={{
-            textAlign: "center",
-            padding: "14px 20px",
-            background: COLORS.teal,
-            color: COLORS.black,
-            borderTop: `3px solid ${COLORS.black}`,
-            borderBottom: `3px solid ${COLORS.black}`,
-          }}
-        >
-          <div style={{
-            fontFamily: "'Oswald', sans-serif",
-            fontWeight: 700,
-            fontSize: "1.1rem",
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            marginBottom: 10,
-          }}>
-            ✓ Puzzle Resolvido!
-          </div>
-
-          {/* Seletor de culpado */}
-          <div style={{ marginBottom: 10, fontFamily: "'Oswald', sans-serif", fontSize: "0.8rem", letterSpacing: "0.08em", textTransform: "uppercase" }}>
-            Quem é o culpado?
-          </div>
-          <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-            {suspects.map((s, i) => (
-              <button
-                key={i}
-                onClick={() => setCulprit(i)}
-                style={{
-                  fontFamily: "'Oswald', sans-serif",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  letterSpacing: "0.06em",
-                  textTransform: "uppercase",
-                  padding: "6px 14px",
-                  border: `2px solid ${COLORS.black}`,
-                  background: culprit === i ? COLORS.red : COLORS.white,
-                  color: culprit === i ? COLORS.white : COLORS.black,
-                  cursor: "pointer",
-                  transition: "all 0.15s",
-                }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-
-          {/* Resultado */}
-          {solution && (
-            <div style={{
-              fontFamily: "'Special Elite', 'Courier New', monospace",
-              fontSize: "1rem",
-              fontWeight: 400,
-              letterSpacing: "0.04em",
-              padding: "8px 0 4px",
-              borderTop: `1px solid ${COLORS.black}`,
-            }}>
-              Foi <strong>{solution.suspect}</strong> com <strong>{solution.weapon}</strong> no <strong>{solution.place}</strong>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Grid única */}
-      <div style={{ padding: "16px 8px 40px" }}>
-        <MurdleGrid
-          suspects={suspects}
-          weapons={weapons}
-          places={places}
-          gridSW={gridSW}
-          gridSP={gridSP}
-          gridWP={gridWP}
-          onCell={handleCell}
-          onRenameSuspect={renameSuspect}
-          onRenameWeapon={renameWeapon}
-          onRenamePlace={renamePlace}
-        />
-      </div>
-
-      {/* Legend */}
-      <div style={{ textAlign: "center", padding: "0 12px 32px", fontSize: "0.75rem", color: "#666", fontFamily: "'Special Elite', monospace" }}>
-        Clique: vazio → <span style={{ color: COLORS.red, fontWeight: 800 }}>✕</span> →{" "}
-        <span style={{ color: COLORS.teal, fontWeight: 800 }}>✓</span> → vazio
-      </div>
-    </div>
+      </main>
+    </>
   );
 }
-
-const btnStyle = {
-  fontFamily: "'Oswald', 'Impact', sans-serif",
-  fontSize: "0.78rem",
-  fontWeight: 600,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  padding: "10px 20px",
-  minHeight: 44,
-  border: `2px solid ${COLORS.black}`,
-  background: COLORS.white,
-  color: COLORS.black,
-  cursor: "pointer",
-  transition: "all 0.15s",
-  touchAction: "manipulation",
-};

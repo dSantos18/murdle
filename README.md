@@ -29,4 +29,4 @@ npm run dev
 
 - React 18
 - Vite 6
-- CSS-in-JS (inline styles)
+- CSS em `src/styles.css`
