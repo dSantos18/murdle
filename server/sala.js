@@ -7,7 +7,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
  *   trocar(pin, versao, sala)   → "ok" | "conflito" | "ausente"
  *   excluir(pin)                → remove a sala, se existir
  *
- * Fases: lobby → jogando → encerrada → revelada (sem volta).
+ * Fases: lobby → jogando → encerrada → revelada → lobby (nova rodada, mesmos jogadores).
  */
 
 export const MAX_JOGADORES = 12;
@@ -110,12 +110,14 @@ function montarResultado(sala) {
   };
 }
 
-// Lista explícita de campos públicos: segredo, hashes e acusações alheias nunca passam daqui
+// Lista explícita de campos públicos: segredo e hashes nunca passam daqui.
+// Acusações alheias só saem depois do encerramento, quando ninguém mais pode enviar.
 function montarVisao(sala, jogador) {
   return {
     pin: sala.pin,
     versao: sala.versao,
     fase: sala.fase,
+    rodada: sala.rodada ?? 1,
     config: sala.config,
     eu: {
       id: jogador.id,
@@ -126,6 +128,9 @@ function montarVisao(sala, jogador) {
     jogadores: sala.jogadores.map((j) => ({
       id: j.id, apelido: j.apelido, anfitriao: j.anfitriao, entregou: j.acusacao !== null,
     })),
+    entregas: sala.fase === "encerrada" || sala.fase === "revelada"
+      ? sala.jogadores.map(({ id, apelido, acusacao }) => ({ id, apelido, acusacao }))
+      : null,
     resultado: sala.fase === "revelada" ? montarResultado(sala) : null,
   };
 }
@@ -268,6 +273,19 @@ export function criarServicoSala(repo, { gerarPin = () => String(randomInt(1_000
         if (sala.fase !== "encerrada") throw conflito("fase", "Encerre a partida antes de informar o gabarito.");
         sala.gabarito = trio;
         sala.fase = "revelada";
+      });
+    },
+
+    // Novo caso na mesma sala: mantém os jogadores e volta ao lobby
+    reiniciar({ pin, token, config }) {
+      const nova = validarConfig(config);
+      return agir(pin, token, "anfitriao", (sala) => {
+        if (sala.fase !== "revelada") throw conflito("fase", "Revele o resultado antes de jogar de novo.");
+        sala.fase = "lobby";
+        sala.rodada = (sala.rodada ?? 1) + 1;
+        sala.config = nova;
+        sala.gabarito = null;
+        for (const j of sala.jogadores) j.acusacao = null;
       });
     },
 

@@ -54,14 +54,19 @@ test("fluxo completo: privacidade antes da revelação e resultado depois", asyn
   const visaoLeo = (await ver(host.pin, leo.tokenJogador)).corpo.sala;
   assert.deepEqual(visaoLeo.jogadores.map((j) => [j.apelido, j.entregou]), [["Pai", true], ["Bia", true], ["Leo", false]]);
   for (const j of visaoLeo.jogadores) assert.deepEqual(Object.keys(j).sort(), ["anfitriao", "apelido", "entregou", "id"]);
-  assert.deepEqual(Object.keys(visaoLeo).sort(), ["config", "eu", "fase", "jogadores", "pin", "resultado", "versao"]);
+  assert.deepEqual(Object.keys(visaoLeo).sort(), ["config", "entregas", "eu", "fase", "jogadores", "pin", "resultado", "rodada", "versao"]);
   assert.equal(visaoLeo.eu.acusacao, null);
   assert.equal(visaoLeo.resultado, null);
+  assert.equal(visaoLeo.entregas, null);
 
   assert.equal((await agir("revelar", host.tokenAnfitriao, { gabarito: CERTO })).status, 409);
   assert.equal((await agir("encerrar", host.tokenAnfitriao)).corpo.sala.fase, "encerrada");
   assert.equal((await agir("acusar", leo.tokenJogador, { acusacao: CERTO })).status, 409);
-  assert.equal((await ver(host.pin, host.tokenJogador)).corpo.sala.resultado, null);
+  const encerrada = (await ver(host.pin, leo.tokenJogador)).corpo.sala;
+  assert.equal(encerrada.resultado, null);
+  assert.deepEqual(encerrada.entregas.map((j) => [j.apelido, j.acusacao]),
+    [["Pai", CERTO], ["Bia", { ...CERTO, local: 0 }], ["Leo", null]]);
+  assert.doesNotMatch(JSON.stringify(encerrada.entregas), /hash|token|segredo/i);
   assert.equal((await agir("revelar", host.tokenAnfitriao, { gabarito: CERTO })).status, 200);
 
   const { resultado } = (await ver(host.pin, leo.tokenJogador)).corpo.sala;
@@ -156,6 +161,28 @@ test("concorrência: acusações diferentes do mesmo jogador, só uma vale", asy
   const r = await Promise.all([0, 1, 2].map((arma) =>
     agir("acusar", bia.tokenJogador, { acusacao: { ...CERTO, arma } })));
   assert.deepEqual(r.map((x) => x.status).sort(), [200, 409, 409]);
+});
+
+test("jogar de novo: mesmos jogadores, novo caso e deduções zeradas", async () => {
+  const { host, jogadores: [bia], agir, ver } = await comJogadores();
+  const config = { ...CONFIG, armas: ["Taco", "Vaso", "Chave"] };
+  const reiniciar = (token) => agir("reiniciar", token, { config });
+  await agir("iniciar", host.tokenAnfitriao);
+  await agir("acusar", bia.tokenJogador, { acusacao: CERTO });
+  await agir("encerrar", host.tokenAnfitriao);
+  assert.equal((await reiniciar(host.tokenAnfitriao)).status, 409);
+  await agir("revelar", host.tokenAnfitriao, { gabarito: CERTO });
+  assert.equal((await reiniciar(bia.tokenJogador)).status, 403);
+  assert.equal((await agir("reiniciar", host.tokenAnfitriao)).status, 400);
+  assert.equal((await reiniciar(host.tokenAnfitriao)).status, 200);
+
+  const { sala } = (await ver(host.pin, bia.tokenJogador)).corpo;
+  assert.deepEqual([sala.fase, sala.rodada, sala.resultado, sala.entregas, sala.eu.acusacao], ["lobby", 2, null, null, null]);
+  assert.deepEqual(sala.config.armas, ["TACO", "VASO", "CHAVE"]);
+  assert.deepEqual(sala.jogadores.map((j) => [j.apelido, j.entregou]), [["Pai", false], ["Bia", false], ["Leo", false]]);
+
+  await agir("iniciar", host.tokenAnfitriao);
+  assert.equal((await agir("acusar", bia.tokenJogador, { acusacao: { ...CERTO, arma: 0 } })).status, 200);
 });
 
 test("exclusão: só o anfitrião exclui, em qualquer fase, e a sala some para todos", async () => {

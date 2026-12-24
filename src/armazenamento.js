@@ -18,7 +18,8 @@ const SESSAO = "murdle:familia:sessao";
 const ENTRADA = "murdle:familia:entrada";
 const GRADE = "murdle:familia:grade:";
 
-export const chaveGrade = (pin, jogadorId) => `${GRADE}${pin}:${jogadorId}`;
+// Cada rodada tem a própria grade
+export const chaveGrade = (pin, jogadorId, rodada) => `${GRADE}${pin}:${jogadorId}${rodada > 1 ? `:${rodada}` : ""}`;
 
 // Sessão: { pin, tokenJogador, tokenAnfitriao?, aberta }
 export function lerSessao() {

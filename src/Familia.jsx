@@ -336,7 +336,7 @@ function EncerrarPartida({ sala, agir }) {
       <p>
         {faltam.length
           ? `Ainda não enviaram: ${faltam.join(", ")}. Depois de encerrar, não será possível enviar.`
-          : "Todos enviaram. O próximo passo é informar o gabarito."}
+          : "Todos enviaram. O próximo passo é indicar quem venceu."}
       </p>
       <Erro>{erro}</Erro>
       <div className="acoes">
@@ -350,8 +350,8 @@ function EncerrarPartida({ sala, agir }) {
 }
 
 function Partida({ sala, agir }) {
-  const { config, eu, fase } = sala;
-  const grade = useGrade(chaveGrade(sala.pin, eu.id));
+  const { config, eu } = sala;
+  const grade = useGrade(chaveGrade(sala.pin, eu.id, sala.rodada));
   return (
     <div className="mesa">
       <div className="principal">
@@ -369,25 +369,12 @@ function Partida({ sala, agir }) {
         <AcoesGrade grade={grade} />
       </div>
       <div className="notas">
-        {fase === "encerrada" && (eu.anfitriao ? (
-          <EscolherTrio
-            key="gabarito"
-            titulo="Informe o gabarito"
-            descricao="Consulte a solução do caso."
-            alerta="O resultado será revelado para todos e o gabarito não poderá mudar."
-            rotuloConfirmar="Revelar resultado"
-            config={config}
-            aoConfirmar={(gabarito) => agir("revelar", { gabarito })}
-          />
-        ) : (
-          <p className="aviso" role="status">Partida encerrada. Aguardando o anfitrião informar o gabarito.</p>
-        ))}
         {eu.acusacao ? (
           <section className="folha" role="status">
             <h2>Dedução enviada e registrada</h2>
             <p><Trio config={config} trio={eu.acusacao} /></p>
           </section>
-        ) : fase === "jogando" && !grade.solved ? (
+        ) : !grade.solved ? (
           <section className="folha">
             <h2>Sua dedução</h2>
             <p>Para liberar o envio, cada bloco da grade precisa de 3 ✓:</p>
@@ -402,7 +389,7 @@ function Partida({ sala, agir }) {
               <button type="button" className="botao botao-principal" disabled>Enviar dedução</button>
             </div>
           </section>
-        ) : fase === "jogando" ? (
+        ) : (
           <EscolherTrio
             key="acusacao"
             titulo="Sua dedução"
@@ -413,27 +400,143 @@ function Partida({ sala, agir }) {
             config={config}
             aoConfirmar={(acusacao) => agir("acusar", { acusacao })}
           />
-        ) : (
-          <p className="aviso">Você não enviou sua dedução.</p>
         )}
         <ListaJogadores sala={sala} comEntrega />
-        {fase === "jogando" && eu.anfitriao && <EncerrarPartida sala={sala} agir={agir} />}
+        {eu.anfitriao && <EncerrarPartida sala={sala} agir={agir} />}
       </div>
     </div>
   );
 }
 
-function Resultado({ sala, aoSair }) {
-  const { config, resultado } = sala;
-  const vencedores = resultado.avaliados.filter((j) => j.venceu).map((j) => j.apelido);
+// Partida encerrada: todos veem as deduções e o anfitrião indica quem acertou
+function Entregas({ sala, agir }) {
+  const { config, entregas, eu } = sala;
+  const [escolhido, setEscolhido] = useState(null);
+  const [semVencedor, setSemVencedor] = useState(false);
+  const { enviando, erro, enviar } = useEnvio();
+  const enviadas = entregas.filter((j) => j.acusacao);
+  const chave = (t) => `${t.suspeito}${t.arma}${t.local}`;
+  const empatados = escolhido
+    ? enviadas.filter((j) => j.id !== escolhido.id && chave(j.acusacao) === chave(escolhido.acusacao)).map((j) => j.apelido)
+    : [];
   return (
     <div className="mesa mesa-unica">
+      <section className="deducoes" aria-labelledby="titulo-entregas">
+        <h2 id="titulo-entregas">Deduções de todos</h2>
+        <p className="aviso entregas-aviso" role="status">
+          {!eu.anfitriao
+            ? "Partida encerrada. Aguardando o anfitrião dar o resultado."
+            : enviadas.length
+              ? "Consulte a solução do caso e clique em quem acertou."
+              : "Ninguém enviou dedução. Informe a solução do caso."}
+        </p>
+        <ul>
+          {entregas.map((j) => (
+            <li key={j.id} className={`entrega ${escolhido?.id === j.id ? "escolhida" : ""}`}>
+              <div>
+                <strong>{j.apelido}{j.id === eu.id && " (você)"}</strong>
+                <p>{j.acusacao ? <Trio config={config} trio={j.acusacao} /> : <em>Não enviou</em>}</p>
+              </div>
+              {eu.anfitriao && j.acusacao && (
+                <button type="button" className="botao botao-contorno" aria-pressed={escolhido?.id === j.id}
+                  aria-label={`${j.apelido} venceu`} disabled={enviando}
+                  onClick={() => { setEscolhido(j); setSemVencedor(false); }}>
+                  Venceu
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {escolhido && (
+        <section className="folha" role="status">
+          <h2>{escolhido.apelido} venceu?</h2>
+          <p>A solução do caso será <Trio config={config} trio={escolhido.acusacao} />.</p>
+          {empatados.length > 0 && <p>Também {empatados.length > 1 ? "vencem" : "vence"}, com a mesma dedução: {empatados.join(", ")}.</p>}
+          <p>O resultado aparece para todos e não poderá mudar.</p>
+          <Erro>{erro}</Erro>
+          <div className="acoes">
+            <button type="button" className="botao botao-principal" disabled={enviando}
+              onClick={() => enviar(() => agir("revelar", { gabarito: escolhido.acusacao }))}>
+              {enviando ? "Revelando…" : "Revelar resultado"}
+            </button>
+            <button type="button" className="botao botao-discreto" disabled={enviando} onClick={() => setEscolhido(null)}>Cancelar</button>
+          </div>
+        </section>
+      )}
+
+      {eu.anfitriao && !escolhido && (semVencedor || !enviadas.length ? (
+        <EscolherTrio
+          titulo="Informe a solução"
+          descricao="Consulte a solução do caso."
+          alerta="O resultado será revelado para todos e não poderá mudar."
+          rotuloConfirmar="Revelar resultado"
+          config={config}
+          aoConfirmar={(gabarito) => agir("revelar", { gabarito })}
+        />
+      ) : (
+        <button type="button" className="botao botao-discreto" onClick={() => setSemVencedor(true)}>Ninguém acertou</button>
+      ))}
+    </div>
+  );
+}
+
+function JogarDeNovo({ agir, aoFechar }) {
+  const [config, setConfig] = useState(CONFIG_VAZIA);
+  const { enviando, erro, enviar } = useEnvio();
+  const reiniciar = (e) => {
+    e.preventDefault();
+    enviar(() => agir("reiniciar", { config }));
+  };
+  return (
+    <form className="folha" onSubmit={reiniciar}>
+      <h2>Jogar de novo</h2>
+      <p>Informe os nomes do novo caso. A sala, o PIN e os jogadores continuam os mesmos.</p>
+      <CamposConfig config={config} aoMudar={setConfig} />
+      <Erro>{erro}</Erro>
+      <div className="acoes">
+        <button className="botao botao-principal" disabled={enviando}>{enviando ? "Preparando…" : "Preparar partida"}</button>
+        <button type="button" className="botao botao-discreto" onClick={aoFechar}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+const CORES_CONFETE = ["var(--vermelho)", "var(--turquesa)", "var(--tinta)", "#e0a526"];
+
+// Posições derivadas do índice: estáveis entre renderizações. A animação fica no CSS.
+const Confete = () => (
+  <div className="confete" aria-hidden="true">
+    {Array.from({ length: 60 }, (_, i) => (
+      <i key={i} style={{
+        left: `${(i * 37) % 100}%`,
+        background: CORES_CONFETE[i % CORES_CONFETE.length],
+        animationDelay: `${3.4 + ((i * 13) % 20) / 10}s`,
+        animationDuration: `${2.4 + ((i * 7) % 16) / 10}s`,
+      }} />
+    ))}
+  </div>
+);
+
+function Resultado({ sala, agir, aoSair }) {
+  const { config, resultado } = sala;
+  const [repetindo, setRepetindo] = useState(false);
+  const vencedores = resultado.avaliados.filter((j) => j.venceu).map((j) => j.apelido);
+  return (
+    <div className="mesa mesa-unica resultado">
+      {vencedores.length > 0 && <Confete />}
       <section className="culpado" role="status">
-        <h2>
-          {vencedores.length === 0 ? "Ninguém acertou tudo" : vencedores.length === 1 ? "Venceu" : "Venceram"}
-        </h2>
-        {vencedores.length > 0 && <p className="vencedores">{vencedores.join(", ")}</p>}
-        <p className="culpado-resultado">Foi <Trio config={config} trio={resultado.gabarito} /></p>
+        <h2>A solução do caso</h2>
+        <div className="solucao">
+          {CATEGORIAS.map(({ lista, item, singular }) => (
+            <p key={item}><span>{singular}</span> <strong>{config[lista][resultado.gabarito[item]]}</strong></p>
+          ))}
+        </div>
+        <div className="podio">
+          <h2>{vencedores.length === 0 ? "Ninguém acertou tudo" : vencedores.length === 1 ? "Venceu" : "Venceram"}</h2>
+          {vencedores.length > 0 && <p className="vencedores">{vencedores.join(", ")}</p>}
+        </div>
       </section>
 
       {resultado.avaliados.length > 0 && (
@@ -474,9 +577,19 @@ function Resultado({ sala, aoSair }) {
           </ul>
         </section>
       )}
-      <div className="acoes">
-        <button type="button" className="botao botao-principal" onClick={aoSair}>Jogar outro caso</button>
-      </div>
+      {repetindo ? (
+        <JogarDeNovo agir={agir} aoFechar={() => setRepetindo(false)} />
+      ) : (
+        <>
+          {!sala.eu.anfitriao && <p className="aviso">Se o anfitrião jogar de novo, a nova partida abre aqui.</p>}
+          <div className="acoes">
+            {sala.eu.anfitriao && (
+              <button type="button" className="botao botao-principal" onClick={() => setRepetindo(true)}>Jogar de novo</button>
+            )}
+            <button type="button" className="botao botao-discreto" onClick={aoSair}>Voltar ao menu</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -519,13 +632,17 @@ function ExcluirSala({ sessao, aoExcluir }) {
 
 function Sala({ sessao, aoExpirar, aoSair, aoExcluir }) {
   const { sala, semConexao, agir } = useSala(sessao, aoExpirar);
+  const fase = sala?.fase;
+  // A tela troca inteira a cada fase: sem isto, quem rolou a página perde o início
+  useEffect(() => { window.scrollTo(0, 0); }, [fase]);
   return (
     <>
       {semConexao && <p className="faixa-conexao" role="status">Sem conexão com a sala. Tentando novamente…</p>}
       {!sala && <p className="carregando" role="status">Abrindo a sala {sessao.pin}…</p>}
       {sala?.fase === "lobby" && <Lobby sala={sala} agir={agir} />}
-      {(sala?.fase === "jogando" || sala?.fase === "encerrada") && <Partida sala={sala} agir={agir} />}
-      {sala?.fase === "revelada" && <Resultado sala={sala} aoSair={aoSair} />}
+      {sala?.fase === "jogando" && <Partida key={sala.rodada} sala={sala} agir={agir} />}
+      {sala?.fase === "encerrada" && <Entregas key={sala.rodada} sala={sala} agir={agir} />}
+      {sala?.fase === "revelada" && <Resultado key={sala.rodada} sala={sala} agir={agir} aoSair={aoSair} />}
       {sala && sessao.tokenAnfitriao && <ExcluirSala sessao={sessao} aoExcluir={aoExcluir} />}
     </>
   );

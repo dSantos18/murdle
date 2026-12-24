@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const INTERVALO_MS = 3000;
 const INTERVALO_MAX_MS = 20000;
 const TEMPO_LIMITE_MS = 15000;
+const ESPERA_REVELADA_MS = 15 * 60 * 1000;
 
 export async function chamarApi({ consulta = "", token, corpo }) {
   const controle = new AbortController();
@@ -29,7 +30,8 @@ export async function chamarApi({ consulta = "", token, corpo }) {
   }
 }
 
-// Mantém a visão da sala atualizada: consulta leve, pausada com a aba oculta e após a revelação
+// Mantém a visão da sala atualizada: consulta leve, pausada com a aba oculta.
+// Após a revelação, segue por 15 minutos à espera de outra rodada; voltar à aba renova o prazo.
 export function useSala(sessao, aoExpirar) {
   const { pin, tokenJogador, tokenAnfitriao } = sessao;
   const [sala, setSala] = useState(null);
@@ -50,10 +52,14 @@ export function useSala(sessao, aoExpirar) {
     let ocupado = false;
     let timer;
     let intervalo = INTERVALO_MS;
+    let reveladaAte = 0;
 
-    const consultar = async () => {
+    const consultar = async (evento) => {
       clearTimeout(timer);
-      if (!ativo || ocupado || document.hidden || atual.current?.fase === "revelada") return;
+      if (!ativo || ocupado || document.hidden) return;
+      if (atual.current?.fase !== "revelada") reveladaAte = 0;
+      else if (evento || !reveladaAte) reveladaAte = Date.now() + ESPERA_REVELADA_MS;
+      else if (Date.now() > reveladaAte) return;
       ocupado = true;
       try {
         const versao = atual.current ? `&versao=${atual.current.versao}` : "";

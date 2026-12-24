@@ -81,6 +81,8 @@ export function criarHandlers(obterRepo, opcoes) {
           return responder({ sala: await servico.encerrar({ pin, token }) });
         case "revelar":
           return responder({ sala: await servico.revelar({ pin, token, gabarito: corpo.gabarito }) });
+        case "reiniciar":
+          return responder({ sala: await servico.reiniciar({ pin, token, config: corpo.config }) });
         case "excluir":
           await servico.excluir({ pin, token });
           return responder({ excluida: true });
