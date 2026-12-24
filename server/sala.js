@@ -243,9 +243,9 @@ export function criarServicoSala(repo, { gerarPin = () => String(randomInt(1_000
       return agir(pin, token, "jogador", (sala, jogador) => {
         if (jogador.acusacao) {
           if (mesmoTrio(jogador.acusacao, trio)) return false;
-          throw conflito("ja_acusou", "Sua acusação já foi entregue e não pode mudar.");
+          throw conflito("ja_acusou", "Sua dedução já foi enviada e não pode mudar.");
         }
-        if (sala.fase !== "jogando") throw conflito("fase", "A sala não está recebendo acusações.");
+        if (sala.fase !== "jogando") throw conflito("fase", "A sala não está recebendo deduções.");
         jogador.acusacao = trio;
       });
     },

@@ -1,10 +1,10 @@
 import React from "react";
 import { Marca } from "./Quadro.jsx";
 
-export function Progresso({ grade: { solved, totalConfirms, totalNeeded } }) {
+export function Progresso({ grade: { solved, totalConfirms, totalNeeded }, textoCompleto = "Puzzle resolvido!" }) {
   return (
     <div className="progresso">
-      <span role="status">{solved ? "Puzzle resolvido!" : "Confirmações"}</span>
+      <span role="status">{solved ? textoCompleto : "Confirmações"}</span>
       <div
         className="progresso-trilho"
         role="progressbar"

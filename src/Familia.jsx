@@ -173,7 +173,7 @@ function ListaJogadores({ sala, comEntrega }) {
   return (
     <section className="deducoes" aria-labelledby="titulo-jogadores">
       <h2 id="titulo-jogadores">
-        {comEntrega ? `Acusações entregues: ${entregues}/${sala.jogadores.length}` : `Jogadores: ${sala.jogadores.length}`}
+        {comEntrega ? `Deduções enviadas: ${entregues}/${sala.jogadores.length}` : `Jogadores: ${sala.jogadores.length}`}
       </h2>
       <ul>
         {sala.jogadores.map((j) => (
@@ -185,7 +185,7 @@ function ListaJogadores({ sala, comEntrega }) {
               <strong>{j.apelido}</strong>
               {j.anfitriao && " (anfitrião)"}
               {j.id === sala.eu.id && " (você)"}
-              {comEntrega && <em>{j.entregou ? " entregou" : " investigando"}</em>}
+              {comEntrega && <em>{j.entregou ? " enviou" : " investigando"}</em>}
             </div>
           </li>
         ))}
@@ -267,7 +267,7 @@ const Trio = ({ config, trio }) => (
 );
 
 // Escolha de suspeito + arma + local em duas etapas: seleção e revisão
-function EscolherTrio({ titulo, descricao, alerta, rotuloConfirmar, config, aoConfirmar }) {
+function EscolherTrio({ titulo, descricao, alerta, rotuloEnviar = "Revisar", rotuloConfirmar, config, aoConfirmar }) {
   const [trio, setTrio] = useState({});
   const [revisando, setRevisando] = useState(false);
   const { enviando, erro, enviar } = useEnvio();
@@ -310,7 +310,7 @@ function EscolherTrio({ titulo, descricao, alerta, rotuloConfirmar, config, aoCo
           ))}
           <div className="acoes">
             <button type="button" className="botao botao-principal" disabled={!completo} onClick={() => irPara(true)}>
-              Revisar
+              {rotuloEnviar}
             </button>
           </div>
         </>
@@ -333,8 +333,8 @@ function EncerrarPartida({ sala, agir }) {
       <h2>Encerrar a partida?</h2>
       <p>
         {faltam.length
-          ? `Ainda não entregaram: ${faltam.join(", ")}. Depois de encerrar, não será possível acusar.`
-          : "Todos entregaram. O próximo passo é informar o gabarito."}
+          ? `Ainda não enviaram: ${faltam.join(", ")}. Depois de encerrar, não será possível enviar.`
+          : "Todos enviaram. O próximo passo é informar o gabarito."}
       </p>
       <Erro>{erro}</Erro>
       <div className="acoes">
@@ -353,7 +353,7 @@ function Partida({ sala, agir }) {
   return (
     <div className="mesa">
       <div className="principal">
-        <Progresso grade={grade} />
+        <Progresso grade={grade} textoCompleto="Grade completa" />
         <MurdleGrid
           suspects={config.suspeitos}
           weapons={config.armas}
@@ -382,21 +382,30 @@ function Partida({ sala, agir }) {
         ))}
         {eu.acusacao ? (
           <section className="folha" role="status">
-            <h2>Sua acusação foi entregue</h2>
+            <h2>Dedução enviada e registrada</h2>
             <p><Trio config={config} trio={eu.acusacao} /></p>
+          </section>
+        ) : fase === "jogando" && !grade.solved ? (
+          <section className="folha">
+            <h2>Sua dedução</h2>
+            <p>Complete a grade para liberar o envio.</p>
+            <div className="acoes">
+              <button type="button" className="botao botao-principal" disabled>Enviar dedução</button>
+            </div>
           </section>
         ) : fase === "jogando" ? (
           <EscolherTrio
             key="acusacao"
-            titulo="Faça sua acusação"
-            descricao="Não é preciso terminar a grade."
-            alerta="Depois de confirmada, a acusação não poderá ser alterada."
-            rotuloConfirmar="Confirmar acusação"
+            titulo="Sua dedução"
+            descricao="Grade completa. Escolha quem foi, com qual arma e em qual local."
+            alerta="Depois de enviada, a dedução fica registrada e não poderá ser alterada."
+            rotuloEnviar="Enviar dedução"
+            rotuloConfirmar="Confirmar envio"
             config={config}
             aoConfirmar={(acusacao) => agir("acusar", { acusacao })}
           />
         ) : (
-          <p className="aviso">Você não entregou acusação.</p>
+          <p className="aviso">Você não enviou sua dedução.</p>
         )}
         <ListaJogadores sala={sala} comEntrega />
         {fase === "jogando" && eu.anfitriao && <EncerrarPartida sala={sala} agir={agir} />}
@@ -420,7 +429,7 @@ function Resultado({ sala, aoSair }) {
 
       {resultado.avaliados.length > 0 && (
         <section className="deducoes" aria-labelledby="titulo-acusacoes">
-          <h2 id="titulo-acusacoes">Acusações</h2>
+          <h2 id="titulo-acusacoes">Deduções</h2>
           <ul>
             {resultado.avaliados.map((j) => (
               <li key={j.id} className="placar">
@@ -448,7 +457,7 @@ function Resultado({ sala, aoSair }) {
 
       {resultado.naoEntregues.length > 0 && (
         <section className="deducoes" aria-labelledby="titulo-ausentes">
-          <h2 id="titulo-ausentes">Não entregaram</h2>
+          <h2 id="titulo-ausentes">Não enviaram</h2>
           <ul>
             {resultado.naoEntregues.map((j) => (
               <li key={j.id}><div>{j.apelido}{j.id === sala.eu.id && " (você)"}</div></li>
@@ -485,7 +494,7 @@ function ExcluirSala({ sessao, aoExcluir }) {
   return (
     <section className="folha excluir-sala">
       <h2>Excluir a sala {pin}?</h2>
-      <p>Ela será apagada para todos os jogadores, com as acusações e o resultado. Não dá para desfazer.</p>
+      <p>Ela será apagada para todos os jogadores, com as deduções e o resultado. Não dá para desfazer.</p>
       <Erro>{erro}</Erro>
       <div className="acoes">
         <button type="button" className="botao botao-limpar" disabled={enviando} onClick={() => enviar(excluir)}>
@@ -560,7 +569,7 @@ export default function Familia() {
       {tela === "menu" && (
         <section className="folha">
           <h2>Jogar em família</h2>
-          <p>Cada pessoa investiga no próprio aparelho e entrega uma acusação. O resultado sai para todos ao mesmo tempo.</p>
+          <p>Cada pessoa investiga no próprio aparelho e envia sua dedução. O resultado sai para todos ao mesmo tempo.</p>
           <div className="menu">
             {sessao && (
               <button type="button" className="botao botao-principal" onClick={() => setTela("sala")}>
