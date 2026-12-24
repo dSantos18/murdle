@@ -1,32 +1,55 @@
 # Murdle - Quadro Lógico de Dedução
 
-Aplicativo interativo para resolver puzzles do tipo **Murdle** (logic grid puzzle). Gera o quadro lógico com três matrizes de relação e aplica regras de consistência automaticamente.
+Quadro lógico para resolver puzzles do tipo **Murdle**, com 3 suspeitos, 3 armas e 3 locais. Tem modo solo e modo em família.
 
-## Funcionalidades
+## Solo
 
-- Três grids interativos: Suspeitos × Armas, Suspeitos × Locais, Armas × Locais
-- Clique para alternar: vazio → ✕ → ✓ → vazio
-- Regras automáticas de consistência (eliminação, auto-completar, propagação entre matrizes)
-- Categorias configuráveis (3×3, 4×4, 5×5, etc.)
-- Desfazer (undo) com histórico
-- Detecção de puzzle resolvido
+- Três grids: Suspeitos × Armas, Suspeitos × Locais, Armas × Locais
+- Toque para alternar: vazio → ✕ → ✓ → vazio (marcação livre)
+- Nomes editáveis, desfazer e detecção de puzzle resolvido
+- Funciona sem a API
 
-## Deploy no Vercel
+## Jogar em família
 
-1. Crie um repositório no GitHub e faça push deste projeto
-2. Acesse [vercel.com](https://vercel.com) e importe o repositório
-3. Framework Preset: **Vite**
-4. Clique em **Deploy**
+1. O anfitrião informa apelido e nomes do caso; o app gera PIN de 6 dígitos e QR code com o link.
+2. Os demais entram pelo link ou PIN, até o início da partida (2 a 12 jogadores).
+3. Cada pessoa marca a própria grade, que fica só no aparelho dela, e entrega uma acusação definitiva.
+4. O anfitrião encerra, informa o gabarito e o resultado aparece para todos. Vence quem acerta os três itens.
+
+A sessão e a grade ficam no `localStorage`: recarregar a página volta para a sala. Há uma sessão por navegador. A sala expira 24 horas após a última alteração.
+
+### Servidor
+
+| Arquivo | Papel |
+|---|---|
+| `api/sala.js` | Vercel Function (`GET` consulta, `POST` ações) |
+| `server/http.js` | Entrada HTTP, limite de tentativas e erros |
+| `server/sala.js` | Regras, autorização e transições |
+| `server/neon-room-store.js` | Armazenamento: criação exclusiva, troca atômica por versão e expiração |
+
+- O PIN só permite entrar. Cada jogador tem um token, e o anfitrião tem um segundo token para gerir a sala. O banco guarda apenas o hash.
+- Acusações alheias só saem do servidor depois da revelação.
+- Limite por IP a cada 10 minutos: 10 criações e 40 entradas.
+
+## Configuração
+
+`DATABASE_URL` (Neon Postgres), conforme `.env.example`. As tabelas são criadas no primeiro uso. Sem a variável, a API responde 503.
 
 ## Desenvolvimento local
 
 ```bash
 npm install
-npm run dev
+npm run dev          # interface; a API não é servida pelo Vite
+npm run dev:memoria  # interface + API com salas em memória, só para teste
+npm test
 ```
+
+Para usar o banco real localmente: `vercel dev` com `DATABASE_URL` em `.env.local`.
+
+## Deploy no Vercel
+
+Framework Preset **Vite**, com `DATABASE_URL` definida no projeto.
 
 ## Stack
 
-- React 18
-- Vite 6
-- CSS em `src/styles.css`
+React 18, Vite 6, Vercel Functions, Neon Postgres, `qrcode-generator` (QR gerado no navegador).
